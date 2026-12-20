@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #090d16;
+  --bg-panel: #0f1522;
+  --bg-elevated: #151d2e;
+  --border-subtle: #1e293d;
+  --text-primary: #e8edf5;
+  --text-secondary: #8ea0bb;
+  --accent-bull: #10b981;
+  --accent-bear: #f43f5e;
+  --accent-ai: #6366f1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars for trading panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #233049;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334568;
+}
+
+/* Clean markdown styling inside Claude Analyst chat */
+.ai-markdown {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: #dce5f2;
+}
+.ai-markdown h1,
+.ai-markdown h2,
+.ai-markdown h3 {
+  font-weight: 600;
+  color: #f8fafc;
+  margin-top: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+.ai-markdown h1 { font-size: 0.95rem; }
+.ai-markdown h2 { font-size: 0.88rem; }
+.ai-markdown h3 { font-size: 0.82rem; color: #a5b4fc; }
+.ai-markdown p { margin: 0.4rem 0; }
+.ai-markdown ul,
+.ai-markdown ol {
+  margin: 0.35rem 0;
+  padding-left: 1.15rem;
+}
+.ai-markdown ul { list-style: disc; }
+.ai-markdown ol { list-style: decimal; }
+.ai-markdown li { margin: 0.2rem 0; }
+.ai-markdown strong { color: #ffffff; font-weight: 600; }
+.ai-markdown code {
+  background: #1b253a;
+  border: 1px solid #283654;
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+  font-size: 0.76rem;
+  color: #93c5fd;
+}
+.ai-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 0.75rem;
+}
+.ai-markdown th,
+.ai-markdown td {
+  border: 1px solid #24324d;
+  padding: 0.3rem 0.45rem;
+  text-align: left;
+}
+.ai-markdown th {
+  background: #161f33;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.ai-markdown hr {
+  border-color: #1f2c44;
+  margin: 0.65rem 0;
+}
