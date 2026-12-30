@@ -32,7 +32,7 @@ export function ApiStatusModal({
       env: 'GEMINI_API_KEY',
       connected: status?.gemini ?? false,
       sessionActive: Boolean(sessionGeminiKey),
-      role: 'AI chart analysis chat + screenshot vision (gemini-2.5-flash / pro / flash-lite). Free tier available.',
+      role: 'AI chart analysis chat + screenshot vision (gemini-3.5-flash-lite / gemini-3.8-flash). Free tier available.',
       link: 'https://aistudio.google.com/apikey',
     },
     {

@@ -3,9 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 const AllowedModels = [
-  'gemini-2.5-flash',
-  'gemini-2.5-pro',
-  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
 ] as const;
 
 const RequestSchema = z.object({
@@ -62,11 +61,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const defaultModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const defaultModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const requestedModel = parsedBody.model?.trim() || defaultModel;
-  const model = (AllowedModels as readonly string[]).includes(requestedModel)
-    ? requestedModel
-    : defaultModel;
+  // Remap deprecated 2.5 IDs automatically if still cached or set in env
+  const normalizedModel =
+    requestedModel === 'gemini-2.5-flash' || requestedModel === 'gemini-2.5-flash-lite'
+      ? 'gemini-3.5-flash-lite'
+      : requestedModel === 'gemini-2.5-pro'
+      ? 'gemini-3.8-flash'
+      : requestedModel;
+  const model = (AllowedModels as readonly string[]).includes(normalizedModel)
+    ? normalizedModel
+    : 'gemini-3.5-flash-lite';
 
   const ai = new GoogleGenAI({ apiKey });
 
@@ -126,9 +132,23 @@ export async function POST(req: NextRequest) {
         send({ type: 'done', model });
       } catch (err) {
         const rawMessage = err instanceof Error ? err.message : 'Gemini stream failed';
-        const message = rawMessage.includes('API_KEY_INVALID')
-          ? 'Invalid Gemini API key. Double-check your key from Google AI Studio (aistudio.google.com/apikey).'
-          : rawMessage;
+        let message = rawMessage;
+        try {
+          const outer = JSON.parse(rawMessage) as { error?: { message?: string } };
+          if (outer.error?.message) {
+            try {
+              const inner = JSON.parse(outer.error.message) as { error?: { message?: string } };
+              message = inner.error?.message || outer.error.message;
+            } catch {
+              message = outer.error.message;
+            }
+          }
+        } catch {
+          // keep raw message
+        }
+        if (message.includes('API_KEY_INVALID')) {
+          message = 'Invalid Gemini API key. Double-check your key from Google AI Studio (aistudio.google.com/apikey).';
+        }
         send({ type: 'error', error: message });
       } finally {
         controller.close();

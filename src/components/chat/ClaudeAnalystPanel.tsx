@@ -33,9 +33,8 @@ interface GeminiAnalystPanelProps {
 }
 
 const MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Balanced)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep)' },
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Fast)' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fast)' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Deep)' },
 ];
 
 const QUICK_PROMPTS = [
@@ -72,7 +71,7 @@ export function GeminiAnalystPanel({
 }: GeminiAnalystPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
-  const [model, setModel] = useState('gemini-2.5-flash');
+  const [model, setModel] = useState('gemini-3.5-flash-lite');
   const [streaming, setStreaming] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [error, setError] = useState<string | null>(null);

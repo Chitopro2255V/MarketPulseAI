@@ -11,7 +11,7 @@ export async function GET() {
     twelveData: hasTwelveDataKey(),
     coingecko: hasCoinGeckoKey(),
     finnhub: hasFinnhubKey(),
-    defaultModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+    defaultModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
     hosted: Boolean(process.env.VERCEL),
   };
   return NextResponse.json(status);
