@@ -331,7 +331,7 @@ export const MarketChart = forwardRef<MarketChartHandle, MarketChartProps>(funct
 
       {/* Legend pills for active indicators */}
       {(toggles.ema20 || toggles.ema50 || toggles.ema200 || toggles.bollinger) && (
-        <div className="pointer-events-none absolute top-9 left-3 z-10 flex items-center gap-2 text-[10px] font-mono">
+        <div className="pointer-events-none absolute top-9 left-3 right-16 z-10 hidden sm:flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono">
           {toggles.ema20 && indicators.ema20 !== null && (
             <span className="text-amber-300">EMA20 {indicators.ema20.toFixed(precision)}</span>
           )}

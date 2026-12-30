@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import { CURATED_ASSETS, formatPercent, formatPrice } from '@/lib/symbols';
 import { AssetCategory, AssetDefinition, Quote } from '@/lib/types';
 import { Sparkline } from '../info/Sparkline';
@@ -13,6 +13,7 @@ interface WatchlistSidebarProps {
   onToggleFavorite: (id: string) => void;
   onSelectAsset: (asset: AssetDefinition) => void;
   extraAssets: AssetDefinition[];
+  onClose?: () => void;
 }
 
 const TABS: Array<{ value: 'all' | 'fav' | AssetCategory; label: string }> = [
@@ -31,6 +32,7 @@ export function WatchlistSidebar({
   onToggleFavorite,
   onSelectAsset,
   extraAssets,
+  onClose,
 }: WatchlistSidebarProps) {
   const [tab, setTab] = useState<'all' | 'fav' | AssetCategory>('all');
   const [filter, setFilter] = useState('');
@@ -65,7 +67,16 @@ export function WatchlistSidebar({
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Markets &amp; Watchlist
           </h2>
-          <span className="text-[10px] font-mono text-slate-500">{filtered.length} assets</span>
+          <span className="text-[10px] font-mono text-slate-500 ml-auto">{filtered.length} assets</span>
+          {onClose && (
+            <button
+              onClick={onClose}
+              aria-label="Close watchlist"
+              className="ml-2 p-1 rounded text-slate-400 hover:text-white hover:bg-[#172136] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-6 gap-1 bg-[#090d16] p-0.5 rounded-md border border-[#1a2438]">

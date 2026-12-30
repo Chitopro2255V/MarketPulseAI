@@ -11,6 +11,7 @@ interface TopTickerBarProps {
   onSelectAsset: (asset: AssetDefinition) => void;
   sentiment: SentimentResponse | null;
   status: ProviderStatus | null;
+  hasSessionGeminiKey: boolean;
   onToggleWatchlist: () => void;
   onToggleChat: () => void;
   onOpenApiModal: () => void;
@@ -22,6 +23,7 @@ export function TopTickerBar({
   onSelectAsset,
   sentiment,
   status,
+  hasSessionGeminiKey,
   onToggleWatchlist,
   onToggleChat,
   onOpenApiModal,
@@ -49,7 +51,14 @@ export function TopTickerBar({
   }, [query]);
 
   const connectedCount = status
-    ? [status.anthropic, status.twelveData, status.coingecko, status.finnhub].filter(Boolean).length
+    ? [
+        status.gemini || hasSessionGeminiKey,
+        status.twelveData,
+        status.coingecko,
+        status.finnhub,
+      ].filter(Boolean).length
+    : hasSessionGeminiKey
+    ? 1
     : 0;
 
   return (
@@ -149,7 +158,7 @@ export function TopTickerBar({
               setOpen(true);
             }}
             placeholder="Search BTC, EUR/USD, XAU, NVDA..."
-            className="w-40 sm:w-56 md:w-64 pl-8 pr-3 py-1.5 text-xs rounded-md bg-[#111827] border border-[#1e293d] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500/70 transition-colors"
+            className="w-32 sm:w-52 md:w-64 pl-8 pr-2.5 py-1.5 text-xs rounded-md bg-[#111827] border border-[#1e293d] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500/70 transition-colors"
           />
           {open && results.length > 0 && (
             <div className="absolute right-0 mt-1.5 w-72 rounded-lg border border-[#24324d] bg-[#0f1625] shadow-2xl overflow-hidden z-50">
@@ -181,23 +190,25 @@ export function TopTickerBar({
 
         <button
           onClick={onOpenApiModal}
-          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#1e293d] bg-[#111827] hover:border-slate-600 text-xs text-slate-300 transition-colors cursor-pointer"
+          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md border border-[#1e293d] bg-[#111827] hover:border-slate-600 text-xs text-slate-300 transition-colors cursor-pointer"
           title="API Keys & Data Source Status"
+          aria-label={`API Keys (${connectedCount} of 4 connected)`}
         >
           <KeyRound className="w-3.5 h-3.5 text-amber-400" />
           <span className="hidden md:inline">APIs</span>
-          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+          <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-800 text-slate-300">
             {connectedCount}/4
           </span>
         </button>
 
         <button
           onClick={onToggleChat}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-indigo-600/90 hover:bg-indigo-500 text-xs font-medium text-white shadow-sm shadow-indigo-500/20 transition-colors cursor-pointer"
-          title="Toggle Claude AI Analyst"
+          className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md bg-indigo-600/90 hover:bg-indigo-500 text-xs font-medium text-white shadow-sm shadow-indigo-500/20 transition-colors cursor-pointer"
+          title="Toggle Gemini AI Analyst"
+          aria-label="Toggle Gemini AI Analyst"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Claude AI</span>
+          <span className="hidden sm:inline">Gemini AI</span>
         </button>
       </div>
     </header>

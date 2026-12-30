@@ -43,9 +43,11 @@ export function generateMockCandles(
   const seed = hashString(`${asset.id}-${timeframe}`);
   const rand = mulberry32(seed);
 
-  // Scale volatility relative to 1h baseline
-  const tfMult = Math.sqrt(step / 3600);
-  const vol = Math.min(0.06, Math.max(0.001, asset.volatility * tfMult * 0.55));
+  // Scale volatility relative to 1h baseline, gently damped on daily/weekly bars so demo charts stay realistic
+  const rawTfMult = Math.sqrt(step / 3600);
+  const tfMult = timeframe === '1d' ? Math.min(rawTfMult, 2.8) : timeframe === '1w' ? Math.min(rawTfMult, 4.2) : rawTfMult;
+  const maxVol = asset.category === 'forex' ? 0.008 : asset.category === 'metal' ? 0.015 : 0.038;
+  const vol = Math.min(maxVol, Math.max(0.0008, asset.volatility * tfMult * 0.5));
 
   // Generate walk backward-anchored so the final candle lands near basePrice
   const rawCloses: number[] = [1];
@@ -126,6 +128,9 @@ export function generateMockQuote(asset: AssetDefinition): Quote {
 export function generateMockDetails(asset: AssetDefinition, quote: Quote): AssetDetailsResponse {
   const p = quote.price;
   const stats: KeyStat[] = [];
+  // Keep synthetic quote and details day-range coherent (rounded consistently to asset.precision)
+  const dayLowStr = quote.low24h.toFixed(asset.precision);
+  const dayHighStr = quote.high24h.toFixed(asset.precision);
 
   if (asset.category === 'crypto') {
     const supplyMap: Record<string, number> = {
@@ -152,7 +157,7 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
     stats.push(
       { label: 'Pip Size', value: pipSize },
       { label: 'Typical Spread', value: asset.symbol === 'EUR/USD' ? '0.1 – 0.4 pips' : '0.3 – 0.9 pips' },
-      { label: 'Day Range', value: `${quote.low24h.toFixed(asset.precision)} – ${quote.high24h.toFixed(asset.precision)}` },
+      { label: 'Day Range', value: `${dayLowStr} – ${dayHighStr}` },
       { label: 'Primary Session', value: 'London / New York' },
       { label: 'Rate Driver', value: asset.tags?.[1] ?? 'Central Bank Policy' },
       { label: 'Quote Type', value: 'Spot Interbank (Demo)' }
@@ -160,7 +165,7 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
   } else if (asset.category === 'metal') {
     stats.push(
       { label: 'Unit', value: '1 Troy Ounce (USD)' },
-      { label: 'Day Range', value: `$${quote.low24h.toFixed(asset.precision)} – $${quote.high24h.toFixed(asset.precision)}` },
+      { label: 'Day Range', value: `$${dayLowStr} – $${dayHighStr}` },
       { label: 'Spot Category', value: asset.tags?.[0] ?? 'Commodity' },
       { label: 'Primary Driver', value: 'Real Yields & DXY' },
       { label: 'Peak Hours', value: 'COMEX / LBMA Overlap' },
@@ -189,7 +194,7 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
       { label: 'Market Cap / AUM', value: mcapMap[asset.id] ?? '$45.2B', tone: 'accent' },
       { label: 'P/E Ratio (TTM)', value: peMap[asset.id] ?? '24.5' },
       { label: 'Exchange', value: asset.exchange },
-      { label: 'Day Range', value: `$${quote.low24h.toFixed(2)} – $${quote.high24h.toFixed(2)}` },
+      { label: 'Day Range', value: `$${dayLowStr} – $${dayHighStr}` },
       { label: 'Volume (24h)', value: `${(quote.volume24h / 1e6).toFixed(2)}M` },
       { label: 'Sector Focus', value: asset.tags?.[0] ?? 'Equity' }
     );
@@ -219,17 +224,22 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
       source: 'Quant Digest (Demo)',
       publishedAt: now - 9 * 3600_000,
       sentiment: 'neutral',
-      summary: 'Use the Claude AI Analyst panel on the right to evaluate the active chart and computed indicators.',
+      summary: 'Use the Gemini AI Analyst panel on the right to evaluate the active chart and computed indicators.',
     },
   ];
+
+  // Compute realistic 52W range from the actual deterministic 1D demo series
+  const dailySeries = generateMockCandles(asset, '1d', 260);
+  const raw52wLow = Math.min(...dailySeries.map((c) => c.low), p);
+  const raw52wHigh = Math.max(...dailySeries.map((c) => c.high), p);
 
   return {
     id: asset.id,
     description: asset.description,
     stats,
     range52w: {
-      low: Number((p * 0.68).toFixed(asset.precision)),
-      high: Number((p * 1.19).toFixed(asset.precision)),
+      low: Number(raw52wLow.toFixed(asset.precision)),
+      high: Number(raw52wHigh.toFixed(asset.precision)),
       current: p,
     },
     news,

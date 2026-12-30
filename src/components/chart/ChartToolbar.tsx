@@ -145,11 +145,11 @@ export function ChartToolbar({
         </div>
       </div>
 
-      {/* Capture chart screenshot for Claude AI vision */}
+      {/* Capture chart screenshot for Gemini AI vision */}
       <button
         onClick={onCaptureForAI}
-        className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-[10.5px] font-medium text-indigo-300 transition-colors cursor-pointer shrink-0"
-        title="Capture this chart as PNG and attach it to Claude AI chat"
+        className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-[10.5px] font-medium text-indigo-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+        title="Capture this chart as PNG and attach it to Gemini AI chat"
       >
         <Camera className="w-3 h-3" />
         <span className="hidden sm:inline">Capture</span>

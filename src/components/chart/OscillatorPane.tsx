@@ -88,17 +88,18 @@ export function OscillatorPane({ candles, mode, precision }: OscillatorPaneProps
     );
   }
 
+  const macdPrecision = Math.max(2, precision);
   const latestMacd = macdData.at(-1);
   return (
     <div className="h-28 border-t border-[#1e293d] bg-[#0a0f1a] px-2 py-1 flex flex-col shrink-0">
       <div className="flex items-center justify-between text-[10px] px-1 mb-0.5">
         <span className="font-semibold text-slate-400">MACD (12, 26, 9)</span>
         {latestMacd && (
-          <div className="flex items-center gap-3 font-mono">
-            <span className="text-sky-400">M: {latestMacd.macd}</span>
-            <span className="text-amber-400">S: {latestMacd.signal}</span>
+          <div className="flex items-center gap-3 font-mono tabular-nums">
+            <span className="text-sky-400">M: {latestMacd.macd.toFixed(macdPrecision)}</span>
+            <span className="text-amber-400">S: {latestMacd.signal.toFixed(macdPrecision)}</span>
             <span className={latestMacd.histogram >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-              H: {latestMacd.histogram}
+              H: {latestMacd.histogram.toFixed(macdPrecision)}
             </span>
           </div>
         )}

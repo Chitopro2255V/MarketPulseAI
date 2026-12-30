@@ -7,11 +7,12 @@ import { ProviderStatus } from '@/lib/types';
 export async function GET() {
   await connection();
   const status: ProviderStatus = {
-    anthropic: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+    gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
     twelveData: hasTwelveDataKey(),
     coingecko: hasCoinGeckoKey(),
     finnhub: hasFinnhubKey(),
-    defaultModel: process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-5-5',
+    defaultModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+    hosted: Boolean(process.env.VERCEL),
   };
   return NextResponse.json(status);
 }

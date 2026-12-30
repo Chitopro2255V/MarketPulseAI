@@ -19,11 +19,13 @@ export function TechnicalGauge({ summary }: TechnicalGaugeProps) {
 
   return (
     <div className="rounded-lg border border-[#1e293d] bg-[#0c121e] p-3 flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          Technical Consensus
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+          Consensus
         </span>
-        <span className={`text-sm font-bold ${labelColor}`}>{summary.overallLabel}</span>
+        <span className={`text-xs font-bold whitespace-nowrap ${labelColor}`}>
+          {summary.overallLabel}
+        </span>
       </div>
 
       <div className="relative h-2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 overflow-visible">

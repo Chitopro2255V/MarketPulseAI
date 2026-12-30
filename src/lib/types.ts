@@ -156,9 +156,10 @@ export interface ChatMessage {
 }
 
 export interface ProviderStatus {
-  anthropic: boolean;
+  gemini: boolean;
   twelveData: boolean;
   coingecko: boolean;
   finnhub: boolean;
   defaultModel: string;
+  hosted?: boolean;
 }

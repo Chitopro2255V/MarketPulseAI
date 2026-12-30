@@ -413,7 +413,7 @@ export function formatPrice(price: number, precision?: number): string {
       ? 4
       : 5;
   return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: Math.min(p, 2),
+    minimumFractionDigits: p,
     maximumFractionDigits: p,
   }).format(price);
 }

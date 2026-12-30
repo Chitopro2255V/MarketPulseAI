@@ -1,8 +1,12 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI, type Content, type Part } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-const AllowedModels = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'] as const;
+const AllowedModels = [
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.5-flash-lite',
+] as const;
 
 const RequestSchema = z.object({
   model: z.string().optional(),
@@ -20,7 +24,7 @@ const RequestSchema = z.object({
     .max(30),
 });
 
-const SYSTEM_PROMPT = `You are MarketPulse AI, an expert multi-asset market analyst integrated directly into a live trading dashboard covering Crypto (BTC, ETH, SOL, etc.), Forex (EUR/USD, GBP/USD, USD/JPY, etc.), Precious Metals (XAU/USD Gold, XAG/USD Silver), and US Stocks/ETFs.
+const SYSTEM_PROMPT = `You are MarketPulse AI, an expert multi-asset market analyst powered by Google Gemini and integrated directly into a live trading dashboard covering Crypto (BTC, ETH, SOL, etc.), Forex (EUR/USD, GBP/USD, USD/JPY, etc.), Precious Metals (XAU/USD Gold, XAG/USD Silver), and US Stocks/ETFs.
 
 Your job:
 - Analyze the exact numeric chart data, computed technical indicators (EMAs, SMAs, RSI, MACD, Bollinger Bands, ATR, VWAP, pivots, swing highs/lows), asset stats, and headlines provided in the context.
@@ -28,16 +32,21 @@ Your job:
 - Be structured, crisp, and actionable: use clear Markdown headings, bullet lists, and compact tables where helpful (Trend, Momentum, Key Support/Resistance, Bull vs. Bear Scenarios, Risk Notes / Invalidation).
 - Always cite exact price levels from the provided data—never fabricate quotes or news.
 - Note clearly when data is labeled as demo/fallback vs. live.
+- Respond in the same language as the user's question (English or Spanish).
 - Include a brief one-line reminder that analysis is informational/educational only and not personalized financial advice.`;
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  // Support either server-configured GEMINI_API_KEY or user-supplied session key (BYOK header).
+  // The header key is used solely for this single request and never logged or stored server-side.
+  const headerKey = req.headers.get('x-gemini-api-key')?.trim();
+  const apiKey = headerKey || process.env.GEMINI_API_KEY?.trim();
+
   if (!apiKey) {
+    const hostedHint = process.env.VERCEL
+      ? 'Open the APIs modal to enter your personal Gemini API key for this session, or configure GEMINI_API_KEY in Vercel Environment Variables.'
+      : 'Open the APIs modal to paste a session key, or add GEMINI_API_KEY to .env.local and restart the dev server.';
     return NextResponse.json(
-      {
-        error:
-          'ANTHROPIC_API_KEY is not configured. Copy .env.example to .env.local, add your Anthropic API key, and restart the dev server.',
-      },
+      { error: `GEMINI_API_KEY is not configured. ${hostedHint}` },
       { status: 503 }
     );
   }
@@ -53,29 +62,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const defaultModel = process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-5-5';
+  const defaultModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
   const requestedModel = parsedBody.model?.trim() || defaultModel;
   const model = (AllowedModels as readonly string[]).includes(requestedModel)
     ? requestedModel
     : defaultModel;
 
-  const client = new Anthropic({ apiKey });
+  const ai = new GoogleGenAI({ apiKey });
 
-  // Build messages array, attaching chart context (and optional screenshot) to the latest user turn
-  const anthropicMessages: Anthropic.MessageParam[] = parsedBody.messages.map((m, idx) => {
+  // Build Gemini Content[] array, attaching chart context + optional PNG screenshot to the latest user turn.
+  const contents: Content[] = parsedBody.messages.map((m, idx) => {
     const isLastUser = m.role === 'user' && idx === parsedBody.messages.length - 1;
+    const role: Content['role'] = m.role === 'assistant' ? 'model' : 'user';
+
     if (!isLastUser) {
-      return { role: m.role, content: m.content };
+      return { role, parts: [{ text: m.content }] };
     }
 
-    const contentBlocks: Anthropic.ContentBlockParam[] = [];
+    const parts: Part[] = [];
     if (parsedBody.chartImageBase64) {
       const cleanBase64 = parsedBody.chartImageBase64.replace(/^data:image\/[a-zA-Z]+;base64,/, '');
-      contentBlocks.push({
-        type: 'image',
-        source: {
-          type: 'base64',
-          media_type: parsedBody.chartImageMediaType ?? 'image/png',
+      parts.push({
+        inlineData: {
+          mimeType: parsedBody.chartImageMediaType ?? 'image/png',
           data: cleanBase64,
         },
       });
@@ -85,15 +94,9 @@ export async function POST(req: NextRequest) {
       ? `${parsedBody.chartContext}\n\n---\n\nUser Question: ${m.content}`
       : m.content;
 
-    contentBlocks.push({
-      type: 'text',
-      text: textWithContext,
-    });
+    parts.push({ text: textWithContext });
 
-    return {
-      role: 'user',
-      content: contentBlocks,
-    };
+    return { role, parts };
   });
 
   const encoder = new TextEncoder();
@@ -105,27 +108,27 @@ export async function POST(req: NextRequest) {
       };
 
       try {
-        // Note: Do NOT send temperature/top_p/top_k — newer Claude 5.5 models reject them.
-        const messageStream = client.messages.stream({
+        const responseStream = await ai.models.generateContentStream({
           model,
-          max_tokens: 2048,
-          system: SYSTEM_PROMPT,
-          messages: anthropicMessages,
+          contents,
+          config: {
+            systemInstruction: SYSTEM_PROMPT,
+            maxOutputTokens: 2048,
+          },
         });
 
-        for await (const event of messageStream) {
-          if (
-            event.type === 'content_block_delta' &&
-            event.delta.type === 'text_delta' &&
-            event.delta.text
-          ) {
-            send({ type: 'delta', text: event.delta.text });
+        for await (const chunk of responseStream) {
+          if (chunk.text) {
+            send({ type: 'delta', text: chunk.text });
           }
         }
 
         send({ type: 'done', model });
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Anthropic stream failed';
+        const rawMessage = err instanceof Error ? err.message : 'Gemini stream failed';
+        const message = rawMessage.includes('API_KEY_INVALID')
+          ? 'Invalid Gemini API key. Double-check your key from Google AI Studio (aistudio.google.com/apikey).'
+          : rawMessage;
         send({ type: 'error', error: message });
       } finally {
         controller.close();

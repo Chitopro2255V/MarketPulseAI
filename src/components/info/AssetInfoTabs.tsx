@@ -68,20 +68,22 @@ export function AssetInfoTabs({
             <button
               key={item.id}
               onClick={() => setTab(item.id)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+              aria-label={item.label}
+              title={item.label}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                 active
                   ? 'bg-[#1a253b] text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{item.label}</span>
             </button>
           );
         })}
 
         {quote && (
-          <div className="ml-auto hidden md:flex items-center gap-3 text-[10px] font-mono text-slate-400">
+          <div className="ml-auto hidden lg:flex items-center gap-3 text-[10px] font-mono text-slate-400 whitespace-nowrap shrink-0">
             <span>
               24h L/H:{' '}
               <span className="text-slate-200">
@@ -159,16 +161,16 @@ export function AssetInfoTabs({
 
             <div className="lg:col-span-4 space-y-2">
               <TechnicalGauge summary={indicators} />
-              {sentiment && (
+              {asset.category === 'crypto' && sentiment ? (
                 <div className="rounded-lg border border-[#1e293d] bg-[#0c121e] px-3 py-2 text-[11px] space-y-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-400">Crypto Fear &amp; Greed</span>
-                    <span className="font-mono font-semibold text-emerald-400">
+                    <span className="font-mono font-semibold text-emerald-400 whitespace-nowrap">
                       {sentiment.fearGreedValue}/100 ({sentiment.fearGreedLabel})
                     </span>
                   </div>
                   {sentiment.btcDominance !== undefined && (
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-400">BTC Dominance</span>
                       <span className="font-mono text-slate-200">
                         {sentiment.btcDominance.toFixed(1)}%
@@ -176,13 +178,28 @@ export function AssetInfoTabs({
                     </div>
                   )}
                   {sentiment.totalMarketCapUsd !== undefined && (
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-400">Total Crypto MCap</span>
                       <span className="font-mono text-slate-200">
                         ${formatCompactNumber(sentiment.totalMarketCapUsd)}
                       </span>
                     </div>
                   )}
+                </div>
+              ) : (
+                <div className="rounded-lg border border-[#1e293d] bg-[#0c121e] px-3 py-2 text-[11px] space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400">Asset Class</span>
+                    <span className="font-medium text-sky-300 uppercase">{asset.category}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400">Venue</span>
+                    <span className="text-slate-200">{asset.exchange}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400">Price Precision</span>
+                    <span className="font-mono text-slate-200">{asset.precision} decimals</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -299,7 +316,7 @@ export function AssetInfoTabs({
                 <div className="flex items-center justify-between text-[10px] text-slate-500">
                   <span className="font-medium text-indigo-300">{item.source}</span>
                   <span className="flex items-center gap-1">
-                    {new Date(item.publishedAt).toLocaleString([], {
+                    {new Date(item.publishedAt).toLocaleString('en-US', {
                       month: 'short',
                       day: 'numeric',
                       hour: '2-digit',

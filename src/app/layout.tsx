@@ -15,7 +15,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'MarketPulse AI — Crypto, Forex, Gold & Stocks Terminal',
   description:
-    'Multi-asset market dashboard with real-time crypto, EUR/USD, XAU/USD gold, and stocks charts paired with an Anthropic Claude AI chart analyst.',
+    'Multi-asset market dashboard with real-time crypto, EUR/USD, XAU/USD gold, and stocks charts paired with a Google Gemini AI chart analyst.',
 };
 
 export default function RootLayout({
