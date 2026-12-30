@@ -171,6 +171,27 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
       { label: 'Peak Hours', value: 'COMEX / LBMA Overlap' },
       { label: 'Safe-Haven Beta', value: asset.id === 'XAU-USD' ? 'High' : 'Moderate' }
     );
+  } else if (asset.category === 'index') {
+    const aumMap: Record<string, string> = {
+      SPY: '$618B AUM',
+      QQQ: '$312B AUM',
+      DIA: '$38B AUM',
+      IWM: '$74B AUM',
+      VGK: '$19B AUM',
+      EWJ: '$16B AUM',
+      FXI: '$7.8B AUM',
+      EWZ: '$5.1B AUM',
+      TLT: '$54B AUM',
+      GLD: '$76B AUM',
+    };
+    stats.push(
+      { label: 'Fund AUM', value: aumMap[asset.id] ?? '$12B AUM', tone: 'accent' },
+      { label: 'Category', value: asset.tags?.[0] ?? 'Index ETF' },
+      { label: 'Exchange', value: asset.exchange },
+      { label: 'Day Range', value: `$${dayLowStr} – $${dayHighStr}` },
+      { label: 'Volume (24h)', value: `${(quote.volume24h / 1e6).toFixed(2)}M` },
+      { label: 'Exposure', value: asset.tags?.[1] ?? 'Benchmark' }
+    );
   } else {
     const peMap: Record<string, string> = {
       NVDA: '52.4',
@@ -178,8 +199,16 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
       MSFT: '36.2',
       TSLA: '98.5',
       AMZN: '44.1',
-      SPY: '26.7',
-      QQQ: '33.9',
+      META: '28.6',
+      GOOGL: '24.2',
+      AMD: '112.0',
+      AVGO: '41.5',
+      NFLX: '48.2',
+      JPM: '13.4',
+      V: '31.7',
+      PLTR: '165.0',
+      COIN: '44.8',
+      MSTR: 'N/A (BTC Treasury)',
     };
     const mcapMap: Record<string, string> = {
       NVDA: '$3.39T',
@@ -187,8 +216,16 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
       MSFT: '$3.32T',
       TSLA: '$1.32T',
       AMZN: '$2.38T',
-      SPY: '$618B AUM',
-      QQQ: '$312B AUM',
+      META: '$1.55T',
+      GOOGL: '$2.39T',
+      AMD: '$206B',
+      AVGO: '$1.07T',
+      NFLX: '$390B',
+      JPM: '$688B',
+      V: '$628B',
+      PLTR: '$170B',
+      COIN: '$74B',
+      MSTR: '$92B',
     };
     stats.push(
       { label: 'Market Cap / AUM', value: mcapMap[asset.id] ?? '$45.2B', tone: 'accent' },
@@ -208,7 +245,7 @@ export function generateMockDetails(asset: AssetDefinition, quote: Quote): Asset
       source: 'MarketPulse Wire (Demo)',
       publishedAt: now - 35 * 60_000,
       sentiment: quote.changePercent >= 0 ? 'bullish' : 'bearish',
-      summary: 'Add TWELVE_DATA_API_KEY and FINNHUB_API_KEY in .env.local to unlock live news feeds and institutional quotes.',
+      summary: 'Add TWELVE_DATA_API_KEY and FINNHUB_API_KEY on the server to unlock live news feeds and institutional quotes.',
     },
     {
       title: `Cross-asset focus: Correlations between ${asset.symbol}, Gold (XAU/USD), and US Dollar shift`,

@@ -5,7 +5,9 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   Camera,
+  Check,
   Code2,
+  Copy,
   Send,
   Sparkles,
   Trash2,
@@ -75,7 +77,19 @@ export function GeminiAnalystPanel({
   const [streaming, setStreaming] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replyLang, setReplyLang] = useState<'EN' | 'ES'>('ES');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const apiReady = Boolean(status?.gemini || sessionGeminiKey);
 
@@ -116,7 +130,14 @@ export function GeminiAnalystPanel({
       model,
     };
 
-    const historyForApi = [...messages, userMsg].map((m) => ({
+    const langPrefix =
+      replyLang === 'ES'
+        ? '[Respond in Spanish] '
+        : '[Respond in English] ';
+    const apiQuestion =
+      textOverride && !content.startsWith('[Respond in') ? `${langPrefix}${content}` : content;
+
+    const historyForApi = [...messages, { ...userMsg, content: apiQuestion }].map((m) => ({
       role: m.role,
       content: m.content,
     }));
@@ -263,6 +284,15 @@ export function GeminiAnalystPanel({
           </select>
 
           <button
+            type="button"
+            onClick={() => setReplyLang((l) => (l === 'ES' ? 'EN' : 'ES'))}
+            title="Language for quick prompts"
+            className="text-[10px] px-1.5 py-1 rounded border border-[#1a2438] bg-[#090d16] text-slate-300 hover:border-indigo-500/50 font-mono shrink-0 cursor-pointer"
+          >
+            {replyLang}
+          </button>
+
+          <button
             onClick={onOpenApiModal}
             className={`text-[10px] px-2 py-1 rounded border font-medium shrink-0 cursor-pointer whitespace-nowrap ${
               apiReady
@@ -350,11 +380,26 @@ export function GeminiAnalystPanel({
                 <p className="whitespace-pre-wrap">{m.content}</p>
               </div>
             ) : (
-              <div className="w-full rounded-xl rounded-tl-sm bg-[#101828] border border-[#1e293d] px-3 py-2">
+              <div className="group/msg relative w-full rounded-xl rounded-tl-sm bg-[#101828] border border-[#1e293d] px-3 py-2">
                 {m.content ? (
-                  <div className="ai-markdown">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-                  </div>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(m.id, m.content)}
+                      title="Copy analysis"
+                      aria-label="Copy analysis"
+                      className="absolute top-1.5 right-1.5 p-1 rounded bg-[#0c121e]/90 border border-[#1e293d] text-slate-400 hover:text-white opacity-0 group-hover/msg:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      {copiedId === m.id ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                    <div className="ai-markdown pr-5">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                    </div>
+                  </>
                 ) : (
                   <div className="flex items-center gap-2 text-xs text-indigo-300 py-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Star, X } from 'lucide-react';
+import { ArrowUpDown, Star, X } from 'lucide-react';
 import { CURATED_ASSETS, formatPercent, formatPrice } from '@/lib/symbols';
 import { AssetCategory, AssetDefinition, Quote } from '@/lib/types';
 import { Sparkline } from '../info/Sparkline';
@@ -16,11 +16,14 @@ interface WatchlistSidebarProps {
   onClose?: () => void;
 }
 
+type SortMode = 'default' | 'gainers' | 'losers' | 'alpha';
+
 const TABS: Array<{ value: 'all' | 'fav' | AssetCategory; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'crypto', label: 'Crypto' },
   { value: 'forex', label: 'FX' },
   { value: 'metal', label: 'Metals' },
+  { value: 'index', label: 'Idx' },
   { value: 'stock', label: 'Stocks' },
   { value: 'fav', label: '★' },
 ];
@@ -35,6 +38,7 @@ export function WatchlistSidebar({
   onClose,
 }: WatchlistSidebarProps) {
   const [tab, setTab] = useState<'all' | 'fav' | AssetCategory>('all');
+  const [sort, setSort] = useState<SortMode>('default');
   const [filter, setFilter] = useState('');
 
   const allAssets = useMemo(() => {
@@ -48,17 +52,33 @@ export function WatchlistSidebar({
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return allAssets.filter((a) => {
+    const list = allAssets.filter((a) => {
       if (tab === 'fav' && !favorites.includes(a.id)) return false;
       if (tab !== 'all' && tab !== 'fav' && a.category !== tab) return false;
       if (!q) return true;
       return (
         a.symbol.toLowerCase().includes(q) ||
         a.name.toLowerCase().includes(q) ||
-        a.id.toLowerCase().includes(q)
+        a.id.toLowerCase().includes(q) ||
+        (a.tags?.some((t) => t.toLowerCase().includes(q)) ?? false)
       );
     });
-  }, [allAssets, tab, filter, favorites]);
+
+    if (sort === 'gainers') {
+      return [...list].sort(
+        (a, b) => (quotes[b.id]?.changePercent ?? -999) - (quotes[a.id]?.changePercent ?? -999)
+      );
+    }
+    if (sort === 'losers') {
+      return [...list].sort(
+        (a, b) => (quotes[a.id]?.changePercent ?? 999) - (quotes[b.id]?.changePercent ?? 999)
+      );
+    }
+    if (sort === 'alpha') {
+      return [...list].sort((a, b) => a.symbol.localeCompare(b.symbol));
+    }
+    return list;
+  }, [allAssets, tab, filter, favorites, sort, quotes]);
 
   return (
     <aside className="w-64 xl:w-72 border-r border-[#1e293d] bg-[#0c121e] flex flex-col shrink-0 h-full overflow-hidden">
@@ -67,7 +87,7 @@ export function WatchlistSidebar({
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Markets &amp; Watchlist
           </h2>
-          <span className="text-[10px] font-mono text-slate-500 ml-auto">{filtered.length} assets</span>
+          <span className="text-[10px] font-mono text-slate-500 ml-auto">{filtered.length}</span>
           {onClose && (
             <button
               onClick={onClose}
@@ -79,12 +99,12 @@ export function WatchlistSidebar({
           )}
         </div>
 
-        <div className="grid grid-cols-6 gap-1 bg-[#090d16] p-0.5 rounded-md border border-[#1a2438]">
+        <div className="flex items-center gap-0.5 bg-[#090d16] p-0.5 rounded-md border border-[#1a2438] overflow-x-auto">
           {TABS.map((t) => (
             <button
               key={t.value}
               onClick={() => setTab(t.value)}
-              className={`py-1 text-[10px] font-medium rounded transition-colors cursor-pointer ${
+              className={`px-1.5 py-1 text-[10px] font-medium rounded whitespace-nowrap transition-colors cursor-pointer shrink-0 flex-1 ${
                 tab === t.value
                   ? 'bg-[#1b2740] text-white'
                   : 'text-slate-400 hover:text-slate-200'
@@ -95,13 +115,30 @@ export function WatchlistSidebar({
           ))}
         </div>
 
-        <input
-          type="text"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter watchlist..."
-          className="w-full px-2.5 py-1.5 text-[11px] rounded-md bg-[#090d16] border border-[#1a2438] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500/60"
-        />
+        <div className="flex items-center gap-1.5">
+          <input
+            type="text"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter (e.g. AI, Oil, JPY)..."
+            className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] rounded-md bg-[#090d16] border border-[#1a2438] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500/60"
+          />
+          <div className="relative flex items-center shrink-0">
+            <ArrowUpDown className="w-3 h-3 text-slate-500 absolute left-1.5 pointer-events-none" />
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortMode)}
+              aria-label="Sort watchlist"
+              title="Sort watchlist"
+              className="pl-5 pr-1 py-1.5 text-[10px] rounded-md bg-[#090d16] border border-[#1a2438] text-slate-300 focus:outline-none focus:border-indigo-500/60 cursor-pointer"
+            >
+              <option value="default">List</option>
+              <option value="gainers">Top +%</option>
+              <option value="losers">Top -%</option>
+              <option value="alpha">A–Z</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-[#151e30]">
@@ -166,11 +203,13 @@ export function WatchlistSidebar({
                   <p className="text-[10px] text-slate-500 truncate">{asset.name}</p>
                 </div>
 
-                <div className="hidden xl:block">
-                  <Sparkline data={q?.sparkline} positive={up} width={48} height={18} />
-                </div>
+                {q?.sparkline && (
+                  <div className="hidden xl:block">
+                    <Sparkline data={q.sparkline} positive={up} width={44} height={18} />
+                  </div>
+                )}
 
-                <div className="text-right shrink-0 min-w-[64px]">
+                <div className="text-right shrink-0 min-w-[66px]">
                   <div className="text-xs font-mono tabular-nums font-medium text-slate-100">
                     {q ? formatPrice(q.price, asset.precision) : '—'}
                   </div>
@@ -193,7 +232,7 @@ export function WatchlistSidebar({
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Live
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 ml-2" /> Demo
         </span>
-        <span className="font-mono">XAU = Gold</span>
+        <span className="font-mono">61 assets</span>
       </div>
     </aside>
   );

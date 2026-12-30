@@ -9,7 +9,7 @@ import {
   SentimentResponse,
   Timeframe,
 } from '../types';
-import { fetchBinanceOHLCV, fetchBinanceQuote } from './binance';
+import { fetchBinanceBatchQuotes, fetchBinanceOHLCV, fetchBinanceQuote } from './binance';
 import { fetchCoinGeckoDetails, fetchGlobalCryptoSentiment } from './coingecko';
 import { fetchFinnhubNews, hasFinnhubKey } from './finnhub';
 import { generateMockCandles, generateMockDetails, generateMockQuote } from './mock';
@@ -68,7 +68,7 @@ export async function getOHLCV(
   return response;
 }
 
-export async function getQuote(asset: AssetDefinition): Promise<Quote> {
+export async function getQuote(asset: AssetDefinition, allowLiveTwelveData = true): Promise<Quote> {
   const cacheKey = `quote:${asset.id}`;
   const cached = cacheGet<Quote>(cacheKey);
   if (cached) return cached;
@@ -83,7 +83,7 @@ export async function getQuote(asset: AssetDefinition): Promise<Quote> {
     }
   }
 
-  if (!quote && hasTwelveDataKey()) {
+  if (!quote && allowLiveTwelveData && hasTwelveDataKey()) {
     try {
       quote = await fetchTwelveDataQuote(asset);
     } catch {
@@ -95,8 +95,64 @@ export async function getQuote(asset: AssetDefinition): Promise<Quote> {
     quote = generateMockQuote(asset);
   }
 
-  cacheSet(cacheKey, quote, quote.source === 'binance' ? 12_000 : quote.source === 'twelvedata' ? 60_000 : 30_000);
+  cacheSet(
+    cacheKey,
+    quote,
+    quote.source === 'binance' ? 12_000 : quote.source === 'twelvedata' ? 5 * 60_000 : 30_000
+  );
   return quote;
+}
+
+/** Efficient batch quote loader: 1 Binance call for all crypto + smart caching to preserve Twelve Data credits. */
+export async function getBatchQuotes(assets: AssetDefinition[], activeId?: string): Promise<Quote[]> {
+  const results = new Map<string, Quote>();
+  const cryptoUncached: AssetDefinition[] = [];
+  const otherUncached: AssetDefinition[] = [];
+
+  for (const asset of assets) {
+    const cached = cacheGet<Quote>(`quote:${asset.id}`);
+    if (cached) {
+      results.set(asset.id, cached);
+    } else if (asset.category === 'crypto' && asset.binanceSymbol) {
+      cryptoUncached.push(asset);
+    } else {
+      otherUncached.push(asset);
+    }
+  }
+
+  if (cryptoUncached.length > 0) {
+    try {
+      const liveCrypto = await fetchBinanceBatchQuotes(cryptoUncached);
+      for (const q of liveCrypto) {
+        results.set(q.id, q);
+        cacheSet(`quote:${q.id}`, q, 12_000);
+      }
+    } catch {
+      // fallback individually below
+    }
+    for (const asset of cryptoUncached) {
+      if (!results.has(asset.id)) {
+        const mock = generateMockQuote(asset);
+        results.set(asset.id, mock);
+        cacheSet(`quote:${asset.id}`, mock, 30_000);
+      }
+    }
+  }
+
+  // Only hit Twelve Data in background batch for the active asset (or up to 6 key benchmarks),
+  // preventing 60+ asset watchlist polling from draining the 800/day free quota.
+  const prioritySet = new Set([activeId, 'EUR-USD', 'GBP-USD', 'USD-JPY', 'XAU-USD', 'SPY', 'NVDA'].filter(Boolean));
+  const others = await Promise.all(
+    otherUncached.map(async (asset) => {
+      const q = await getQuote(asset, prioritySet.has(asset.id));
+      return q;
+    })
+  );
+  for (const q of others) {
+    results.set(q.id, q);
+  }
+
+  return assets.map((a) => results.get(a.id)).filter((q): q is Quote => Boolean(q));
 }
 
 export async function getAssetDetails(asset: AssetDefinition): Promise<AssetDetailsResponse> {

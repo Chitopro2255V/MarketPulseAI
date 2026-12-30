@@ -36,10 +36,33 @@ export function AssetInfoTabs({
   const [tab, setTab] = useState<InfoTab>('overview');
 
   const compareRows = useMemo(() => {
-    const benchmarkIds = ['BTC-USD', 'ETH-USD', 'EUR-USD', 'XAU-USD', 'SPY', 'NVDA'];
+    const benchmarkIds = [
+      'BTC-USD',
+      'ETH-USD',
+      'SOL-USD',
+      'EUR-USD',
+      'GBP-USD',
+      'USD-JPY',
+      'XAU-USD',
+      'XAG-USD',
+      'WTI-USD',
+      'SPY',
+      'QQQ',
+      'DIA',
+      'NVDA',
+      'AAPL',
+      'TSLA',
+    ];
     return benchmarkIds
       .map((id) => ({ id, q: quotes[id] }))
       .filter((r) => Boolean(r.q));
+  }, [quotes]);
+
+  const topMovers = useMemo(() => {
+    const list = Object.values(quotes).filter((q) => Number.isFinite(q.changePercent));
+    const gainers = [...list].sort((a, b) => b.changePercent - a.changePercent).slice(0, 4);
+    const losers = [...list].sort((a, b) => a.changePercent - b.changePercent).slice(0, 4);
+    return { gainers, losers };
   }, [quotes]);
 
   const rangePct = useMemo(() => {
@@ -335,54 +358,96 @@ export function AssetInfoTabs({
         )}
 
         {tab === 'compare' && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-[#1a2438]">
-                  <th className="text-left py-1.5 px-2">Benchmark</th>
-                  <th className="text-right py-1.5 px-2">Last Price</th>
-                  <th className="text-right py-1.5 px-2">24h Change</th>
-                  <th className="text-right py-1.5 px-2">24h Spread vs {asset.symbol}</th>
-                  <th className="text-right py-1.5 px-2">Feed</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#151e30] font-mono tabular-nums">
-                {compareRows.map(({ id, q }) => {
-                  const spread = quote ? quote.changePercent - q.changePercent : 0;
-                  return (
-                    <tr
-                      key={id}
-                      onClick={() => onSelectCompareAsset?.(id)}
-                      className="hover:bg-[#121a2b] cursor-pointer transition-colors"
-                    >
-                      <td className="py-1.5 px-2 font-sans font-semibold text-slate-200">
-                        {q.symbol}
-                      </td>
-                      <td className="py-1.5 px-2 text-right text-slate-100">
-                        {formatPrice(q.price)}
-                      </td>
-                      <td
-                        className={`py-1.5 px-2 text-right ${
-                          q.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
+          <div className="space-y-3">
+            {/* Top Movers mini-leaderboard across all loaded markets */}
+            {(topMovers.gainers.length > 0 || topMovers.losers.length > 0) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 mb-1">
+                    Top Gainers (24h)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {topMovers.gainers.map((g) => (
+                      <button
+                        key={g.id}
+                        onClick={() => onSelectCompareAsset?.(g.id)}
+                        className="px-2 py-1 rounded border border-emerald-500/25 bg-[#0c121e] hover:border-emerald-400/60 text-[10px] font-mono flex items-center gap-1.5 cursor-pointer"
                       >
-                        {formatPercent(q.changePercent)}
-                      </td>
-                      <td
-                        className={`py-1.5 px-2 text-right ${
-                          spread >= 0 ? 'text-sky-300' : 'text-amber-300'
-                        }`}
+                        <span className="font-sans font-semibold text-slate-200">{g.symbol}</span>
+                        <span className="text-emerald-400">{formatPercent(g.changePercent)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-400 mb-1">
+                    Top Losers (24h)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {topMovers.losers.map((l) => (
+                      <button
+                        key={l.id}
+                        onClick={() => onSelectCompareAsset?.(l.id)}
+                        className="px-2 py-1 rounded border border-rose-500/25 bg-[#0c121e] hover:border-rose-400/60 text-[10px] font-mono flex items-center gap-1.5 cursor-pointer"
                       >
-                        {quote ? `${spread >= 0 ? '+' : ''}${spread.toFixed(2)}%` : '—'}
-                      </td>
-                      <td className="py-1.5 px-2 text-right font-sans text-[10px] uppercase text-slate-500">
-                        {q.source}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <span className="font-sans font-semibold text-slate-200">{l.symbol}</span>
+                        <span className="text-rose-400">{formatPercent(l.changePercent)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-[#1a2438]">
+                    <th className="text-left py-1.5 px-2">Benchmark</th>
+                    <th className="text-right py-1.5 px-2">Last Price</th>
+                    <th className="text-right py-1.5 px-2">24h Change</th>
+                    <th className="text-right py-1.5 px-2">24h Spread vs {asset.symbol}</th>
+                    <th className="text-right py-1.5 px-2">Feed</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#151e30] font-mono tabular-nums">
+                  {compareRows.map(({ id, q }) => {
+                    const spread = quote ? quote.changePercent - q.changePercent : 0;
+                    return (
+                      <tr
+                        key={id}
+                        onClick={() => onSelectCompareAsset?.(id)}
+                        className="hover:bg-[#121a2b] cursor-pointer transition-colors"
+                      >
+                        <td className="py-1.5 px-2 font-sans font-semibold text-slate-200">
+                          {q.symbol}
+                        </td>
+                        <td className="py-1.5 px-2 text-right text-slate-100">
+                          {formatPrice(q.price)}
+                        </td>
+                        <td
+                          className={`py-1.5 px-2 text-right ${
+                            q.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {formatPercent(q.changePercent)}
+                        </td>
+                        <td
+                          className={`py-1.5 px-2 text-right ${
+                            spread >= 0 ? 'text-sky-300' : 'text-amber-300'
+                          }`}
+                        >
+                          {quote ? `${spread >= 0 ? '+' : ''}${spread.toFixed(2)}%` : '—'}
+                        </td>
+                        <td className="py-1.5 px-2 text-right font-sans text-[10px] uppercase text-slate-500">
+                          {q.source}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

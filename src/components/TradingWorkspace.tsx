@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { Bell, RefreshCw, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { buildChartContext } from '@/lib/ai/buildChartContext';
 import { buildIndicatorSummary } from '@/lib/indicators';
 import {
@@ -42,6 +42,16 @@ const SOURCE_LABELS: Record<DataSource, { label: string; className: string }> = 
 };
 
 const SESSION_KEY_STORAGE = 'marketpulse:gemini_session_key';
+const ALERTS_STORAGE = 'marketpulse:price_alerts';
+
+interface PriceAlert {
+  id: string;
+  assetId: string;
+  symbol: string;
+  direction: 'above' | 'below';
+  targetPrice: number;
+  triggered: boolean;
+}
 
 export function TradingWorkspace() {
   const [selectedAsset, setSelectedAsset] = useState<AssetDefinition>(CURATED_ASSETS[0]);
@@ -74,6 +84,11 @@ export function TradingWorkspace() {
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [attachedMeta, setAttachedMeta] = useState<{ symbol: string; timeframe: Timeframe } | null>(null);
   const [favorites, setFavorites] = useState<string[]>(['BTC-USD', 'ETH-USD', 'EUR-USD', 'XAU-USD', 'NVDA']);
+  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
+  const [alertMenuOpen, setAlertMenuOpen] = useState(false);
+  const [alertPriceInput, setAlertPriceInput] = useState('');
+  const [alertDir, setAlertDir] = useState<'above' | 'below'>('above');
+  const [alertToast, setAlertToast] = useState<PriceAlert | null>(null);
 
   const chartRef = useRef<MarketChartHandle | null>(null);
   const ohlcvReqSeqRef = useRef(0);
@@ -90,6 +105,8 @@ export function TradingWorkspace() {
     try {
       const raw = localStorage.getItem('marketpulse:favorites');
       if (raw) setFavorites(JSON.parse(raw) as string[]);
+      const rawAlerts = localStorage.getItem(ALERTS_STORAGE);
+      if (rawAlerts) setAlerts(JSON.parse(rawAlerts) as PriceAlert[]);
       const savedKey = sessionStorage.getItem(SESSION_KEY_STORAGE);
       if (savedKey) setSessionGeminiKey(savedKey);
     } catch {
@@ -149,13 +166,68 @@ export function TradingWorkspace() {
       .catch(() => {});
   }, []);
 
+  const saveAlerts = useCallback((next: PriceAlert[]) => {
+    setAlerts(next);
+    try {
+      localStorage.setItem(ALERTS_STORAGE, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const addAlert = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const target = Number(alertPriceInput);
+      if (!Number.isFinite(target) || target <= 0) return;
+      const alert: PriceAlert = {
+        id: `al-${Date.now()}`,
+        assetId: selectedAsset.id,
+        symbol: selectedAsset.symbol,
+        direction: alertDir,
+        targetPrice: target,
+        triggered: false,
+      };
+      saveAlerts([alert, ...alerts]);
+      setAlertPriceInput('');
+      setAlertMenuOpen(false);
+    },
+    [alertPriceInput, alertDir, selectedAsset.id, selectedAsset.symbol, alerts, saveAlerts]
+  );
+
+  // Check active price alerts whenever quotes update
+  useEffect(() => {
+    if (alerts.length === 0) return;
+    const hitItems: PriceAlert[] = [];
+    const updated = alerts.map((a) => {
+      if (a.triggered) return a;
+      const q = quotes[a.assetId];
+      if (!q) return a;
+      const hit =
+        (a.direction === 'above' && q.price >= a.targetPrice) ||
+        (a.direction === 'below' && q.price <= a.targetPrice);
+      if (hit) {
+        const next: PriceAlert = { ...a, triggered: true };
+        hitItems.push(next);
+        return next;
+      }
+      return a;
+    });
+    if (hitItems.length > 0) {
+      saveAlerts(updated);
+      setAlertToast(hitItems[0]);
+    }
+  }, [quotes, alerts, saveAlerts]);
+
   // Poll batch quotes for watchlist
   const fetchQuotes = useCallback(async () => {
     const ids = Array.from(
       new Set([...DEFAULT_WATCHLIST_IDS, ...CURATED_ASSETS.map((a) => a.id), selectedAsset.id])
     );
     try {
-      const res = await fetch(`/api/market/quote?symbols=${encodeURIComponent(ids.join(','))}`);
+      const res = await fetch(
+        `/api/market/quote?symbols=${encodeURIComponent(ids.join(','))}&active=${encodeURIComponent(selectedAsset.id)}`
+      );
       const json = (await res.json()) as { quotes?: Quote[] };
       if (Array.isArray(json.quotes)) {
         setQuotes((prev) => {
@@ -466,6 +538,98 @@ export function TradingWorkspace() {
                 </>
               )}
 
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    if (!alertMenuOpen && activeQuote) {
+                      setAlertPriceInput(activeQuote.price.toFixed(selectedAsset.precision));
+                    }
+                    setAlertMenuOpen((v) => !v);
+                  }}
+                  title="Price alerts"
+                  aria-label="Manage price alerts"
+                  className={`relative p-1.5 rounded-md border transition-colors cursor-pointer ${
+                    alerts.some((a) => a.assetId === selectedAsset.id && !a.triggered)
+                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                      : 'border-[#1e293d] bg-[#101726] text-slate-400 hover:text-white hover:border-slate-600'
+                  }`}
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  {alerts.some((a) => a.assetId === selectedAsset.id && !a.triggered) && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400" />
+                  )}
+                </button>
+
+                {alertMenuOpen && (
+                  <div className="absolute right-0 mt-1.5 w-64 rounded-lg border border-[#24324d] bg-[#0e1523] shadow-2xl p-2.5 z-50 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">
+                        Alert: {selectedAsset.symbol}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAlertMenuOpen(false)}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                        aria-label="Close alerts"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <form onSubmit={addAlert} className="space-y-1.5">
+                      <div className="flex gap-1">
+                        <select
+                          value={alertDir}
+                          onChange={(e) => setAlertDir(e.target.value as 'above' | 'below')}
+                          className="bg-[#090d16] border border-[#1a2438] rounded px-1.5 py-1 text-[11px] text-slate-200"
+                        >
+                          <option value="above">Above</option>
+                          <option value="below">Below</option>
+                        </select>
+                        <input
+                          type="number"
+                          step="any"
+                          value={alertPriceInput}
+                          onChange={(e) => setAlertPriceInput(e.target.value)}
+                          placeholder="Target price"
+                          className="flex-1 min-w-0 bg-[#090d16] border border-[#1a2438] rounded px-2 py-1 text-[11px] font-mono text-slate-100"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium cursor-pointer"
+                      >
+                        Add Price Alert
+                      </button>
+                    </form>
+
+                    {alerts.length > 0 && (
+                      <div className="border-t border-[#1e293d] pt-1.5 max-h-36 overflow-y-auto space-y-1">
+                        {alerts.map((a) => (
+                          <div
+                            key={a.id}
+                            className="flex items-center justify-between text-[10px] font-mono bg-[#090d16] px-2 py-1 rounded"
+                          >
+                            <span className={a.triggered ? 'text-amber-300' : 'text-slate-300'}>
+                              {a.symbol} {a.direction === 'above' ? '≥' : '≤'} {a.targetPrice}
+                              {a.triggered ? ' (Hit)' : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => saveAlerts(alerts.filter((x) => x.id !== a.id))}
+                              className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                              aria-label="Delete alert"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <button
                 onClick={fetchOHLCV}
                 title="Refresh candles"
@@ -569,6 +733,38 @@ export function TradingWorkspace() {
         sessionGeminiKey={sessionGeminiKey}
         onSaveSessionGeminiKey={handleSaveSessionGeminiKey}
       />
+
+      {alertToast && (
+        <div className="fixed bottom-4 right-4 z-50 max-w-xs rounded-xl border border-amber-500/50 bg-[#121a2a] shadow-2xl px-3.5 py-2.5 flex items-center gap-3">
+          <Bell className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="text-xs flex-1 min-w-0">
+            <div className="font-semibold text-amber-300">Price Alert Triggered</div>
+            <div className="text-slate-200 font-mono text-[11px]">
+              {alertToast.symbol} {alertToast.direction === 'above' ? '≥' : '≤'}{' '}
+              {alertToast.targetPrice}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const target = getAssetById(alertToast.assetId);
+              if (target) handleSelectAsset(target);
+              setAlertToast(null);
+            }}
+            className="text-[10px] font-medium px-2 py-1 rounded bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 cursor-pointer shrink-0"
+          >
+            View
+          </button>
+          <button
+            type="button"
+            onClick={() => setAlertToast(null)}
+            className="text-slate-400 hover:text-white cursor-pointer shrink-0"
+            aria-label="Dismiss alert"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

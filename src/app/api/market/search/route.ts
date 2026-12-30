@@ -20,6 +20,8 @@ export async function GET(req: NextRequest) {
       a.name.toLowerCase().includes(aliasQuery) ||
       a.id.toLowerCase().includes(aliasQuery) ||
       a.category.toLowerCase().includes(aliasQuery) ||
+      (aliasQuery === 'oil' && (a.id === 'WTI-USD' || a.id === 'BRENT-USD')) ||
+      (aliasQuery === 'indices' && a.category === 'index') ||
       (a.tags?.some((t) => t.toLowerCase().includes(aliasQuery)) ?? false)
   );
 

@@ -90,3 +90,40 @@ export async function fetchBinanceQuote(asset: AssetDefinition): Promise<Quote> 
     sparkline,
   };
 }
+
+/** Fetches 24h ticker quotes for many crypto pairs in ONE single Binance API call. */
+export async function fetchBinanceBatchQuotes(assets: AssetDefinition[]): Promise<Quote[]> {
+  const mapped = assets.filter((a) => Boolean(a.binanceSymbol));
+  if (mapped.length === 0) return [];
+  const symbolsParam = JSON.stringify(mapped.map((a) => a.binanceSymbol));
+  const res = await fetchWithFallback(
+    `/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`,
+    6000
+  );
+  const raw = (await res.json()) as Array<Record<string, string>>;
+  if (!Array.isArray(raw)) return [];
+  const bySymbol = new Map<string, Record<string, string>>();
+  for (const row of raw) {
+    if (row.symbol) bySymbol.set(row.symbol.toUpperCase(), row);
+  }
+  const now = Date.now();
+  const out: Quote[] = [];
+  for (const asset of mapped) {
+    const t = bySymbol.get(asset.binanceSymbol!.toUpperCase());
+    if (!t) continue;
+    out.push({
+      id: asset.id,
+      symbol: asset.symbol,
+      price: Number(t.lastPrice),
+      change: Number(t.priceChange),
+      changePercent: Number(t.priceChangePercent),
+      high24h: Number(t.highPrice),
+      low24h: Number(t.lowPrice),
+      open24h: Number(t.openPrice),
+      volume24h: Number(t.quoteVolume || t.volume),
+      updatedAt: now,
+      source: 'binance',
+    });
+  }
+  return out;
+}
